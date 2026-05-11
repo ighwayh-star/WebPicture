@@ -200,7 +200,9 @@
           '<input type="range" class="wp-range" id="' + PREFIX + '-offy" min="-500" max="500" value="' + s.offsetY + '">',
         '</div>',
         '<div class="wp-actions">',
-          '<button class="wp-btn wp-btn-link" id="' + PREFIX + '-reset">重置</button>',
+          '<button class="wp-btn wp-btn-link" id="' + PREFIX + '-reset-offset">重置偏移</button>',
+          '<span class="wp-link-sep">·</span>',
+          '<button class="wp-btn wp-btn-link" id="' + PREFIX + '-reset">全部初始化</button>',
           '<span class="wp-link-sep">·</span>',
           '<button class="wp-btn wp-btn-link" id="' + PREFIX + '-toggle">' + (s.visible ? '隐藏背景' : '显示背景') + '</button>',
         '</div>',
@@ -421,6 +423,20 @@
       });
     }
 
+    // reset offsets
+    var resetOffBtn = document.getElementById(PREFIX + '-reset-offset');
+    if (resetOffBtn) {
+      resetOffBtn.addEventListener('click', function () {
+        setVal('offsetX', 0);
+        setVal('offsetY', 0);
+        if (offxSlider) { offxSlider.value = 0; offxSlider.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (offySlider) { offySlider.value = 0; offySlider.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (offxVal) offxVal.textContent = '0px';
+        if (offyVal) offyVal.textContent = '0px';
+        applyBgStyle();
+      });
+    }
+
     // reset
     var resetBtn = document.getElementById(PREFIX + '-reset');
     if (resetBtn) {
@@ -453,14 +469,14 @@
     }
 
     // wheel-to-adjust on all range sliders
-    function addWheel(slider) {
+    function addWheel(slider, step) {
+      step = step || 1;
       slider.addEventListener('wheel', function (e) {
         e.preventDefault();
         var min = parseInt(slider.min, 10);
         var max = parseInt(slider.max, 10);
-        var step = 1;
         var delta = e.deltaY > 0 ? -step : step;
-        if (e.shiftKey) delta = e.deltaY > 0 ? -10 : 10;
+        if (e.shiftKey) delta = e.deltaY > 0 ? -(step * 10) : (step * 10);
         var newVal = parseInt(slider.value, 10) + delta;
         newVal = Math.max(min, Math.min(max, newVal));
         slider.value = newVal;
@@ -469,8 +485,8 @@
     }
     if (opacitySlider) addWheel(opacitySlider);
     if (scaleSlider) addWheel(scaleSlider);
-    if (offxSlider) addWheel(offxSlider);
-    if (offySlider) addWheel(offySlider);
+    if (offxSlider) addWheel(offxSlider, 3);
+    if (offySlider) addWheel(offySlider, 3);
   }
 
   // ============================================================
