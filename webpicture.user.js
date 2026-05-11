@@ -15,7 +15,7 @@
 
   const PREFIX = 'webpicture';
   const STORE_KEY = 'webpicture_settings';
-  const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
   const POSITIONS = {
     'top-left':     { x: '0%',   y: '0%',   label: '↖' },
@@ -39,7 +39,7 @@
     visible: true,
     panelX: null,
     panelY: null,
-    collapsed: false,
+    hidden: false,
   };
 
   // ============================================================
@@ -79,7 +79,7 @@
       localStorage.setItem(STORE_KEY, str);
     } catch (e) {
       if (!gmOk) {
-        alert('WebPicture: 存储空间不足，请使用较小的图片（建议 < 4MB）。');
+        alert('WebPicture: 存储空间不足，请使用较小的图片（建议 < 10MB）。');
       }
     }
   }
@@ -145,6 +145,7 @@
 
   var panelEl = null;
   var dragState = null;
+  var dragMoved = false;
 
   function getPanelEl() {
     return document.getElementById(PREFIX + '-panel');
@@ -161,9 +162,9 @@
     return [
       '<div class="wp-titlebar" id="' + PREFIX + '-titlebar">',
         '<span class="wp-title-text">WebPicture</span>',
-        '<button class="wp-mini-btn" id="' + PREFIX + '-collapse" title="折叠/展开"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="' + (s.collapsed ? '9,18 15,12 9,6' : '6,9 12,15 18,9') + '"/></svg></button>',
+        '<button class="wp-hide-btn" id="' + PREFIX + '-hide-panel">隐藏面板</button>',
       '</div>',
-      '<div class="wp-body" id="' + PREFIX + '-body" style="' + (s.collapsed ? 'display:none' : '') + '">',
+      '<div class="wp-body" id="' + PREFIX + '-body">',
         '<button class="wp-btn wp-btn-select" id="' + PREFIX + '-select">',
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
           '<span>选择图片</span>',
@@ -265,6 +266,63 @@
     if (el) { el.remove(); panelEl = null; }
   }
 
+  function getDotEl() {
+    return document.getElementById(PREFIX + '-dot');
+  }
+
+  function removeDot() {
+    var el = getDotEl();
+    if (el) { el.remove(); }
+  }
+
+  function createDot(x, y) {
+    if (getDotEl()) return getDotEl();
+    var div = document.createElement('div');
+    div.id = PREFIX + '-dot';
+    document.body.appendChild(div);
+    // position: use provided coords, saved coords, or default bottom-right
+    if (x !== undefined && y !== undefined) {
+      div.style.left = x + 'px';
+      div.style.top = y + 'px';
+    } else {
+      var s = loadAll();
+      if (s.panelX !== null && s.panelY !== null) {
+        div.style.left = s.panelX + 'px';
+        div.style.top = s.panelY + 'px';
+      } else {
+        div.style.right = '24px';
+        div.style.bottom = '24px';
+      }
+    }
+    // drag
+    div.addEventListener('mousedown', function (e) {
+      if (!div) return;
+      dragMoved = false;
+      var rect = div.getBoundingClientRect();
+      dragState = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origLeft: rect.left,
+        origTop: rect.top,
+        dotDrag: true,
+      };
+      e.preventDefault();
+    });
+    // click to restore panel
+    div.addEventListener('click', function (e) {
+      if (dragMoved) return;
+      var rect = div.getBoundingClientRect();
+      setVal('panelX', rect.left);
+      setVal('panelY', rect.top);
+      setVal('hidden', false);
+      div.remove();
+      createPanel();
+      applyPanelPosition();
+      refreshPanelUI();
+    });
+    return div;
+  }
+
   // ============================================================
   //  Drag
   // ============================================================
@@ -282,28 +340,40 @@
   }
 
   function onDragMove(e) {
-    if (!dragState || !panelEl) return;
+    if (!dragState) return;
+    var el = dragState.dotDrag ? getDotEl() : panelEl;
+    if (!el) return;
     var dx = e.clientX - dragState.startX;
     var dy = e.clientY - dragState.startY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
     var newLeft = dragState.origLeft + dx;
     var newTop = dragState.origTop + dy;
-    // clamp to viewport
-    var pw = panelEl.offsetWidth;
-    var ph = panelEl.offsetHeight;
+    var pw = el.offsetWidth;
+    var ph = el.offsetHeight;
     newLeft = Math.max(0, Math.min(newLeft, window.innerWidth - pw));
     newTop = Math.max(0, Math.min(newTop, window.innerHeight - ph));
-    panelEl.style.left = newLeft + 'px';
-    panelEl.style.top = newTop + 'px';
-    panelEl.style.right = 'auto';
-    panelEl.style.bottom = 'auto';
+    el.style.left = newLeft + 'px';
+    el.style.top = newTop + 'px';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
   }
 
   function onDragEnd() {
-    if (!dragState || !panelEl) return;
-    var left = parseInt(panelEl.style.left, 10);
-    var top = parseInt(panelEl.style.top, 10);
-    if (!isNaN(left)) setVal('panelX', left);
-    if (!isNaN(top)) setVal('panelY', top);
+    if (!dragState) return;
+    if (dragState.dotDrag) {
+      var dot = getDotEl();
+      if (dot) {
+        var l = parseInt(dot.style.left, 10);
+        var t = parseInt(dot.style.top, 10);
+        if (!isNaN(l)) setVal('panelX', l);
+        if (!isNaN(t)) setVal('panelY', t);
+      }
+    } else if (panelEl) {
+      var left = parseInt(panelEl.style.left, 10);
+      var top = parseInt(panelEl.style.top, 10);
+      if (!isNaN(left)) setVal('panelX', left);
+      if (!isNaN(top)) setVal('panelY', top);
+    }
     dragState = null;
   }
 
@@ -331,7 +401,7 @@
         var file = fileInput.files[0];
         if (!file) return;
         if (file.size > MAX_FILE_SIZE) {
-          alert('WebPicture: 图片文件过大（> 4MB），请选择较小的图片。');
+          alert('WebPicture: 图片文件过大（> 10MB），请选择较小的图片。');
           fileInput.value = '';
           return;
         }
@@ -447,6 +517,7 @@
         }
         removeBg();
         removePanel();
+        removeDot();
         createBg();
         applyBgStyle();
         createPanel();
@@ -455,16 +526,17 @@
       });
     }
 
-    // collapse
-    var collapseBtn = document.getElementById(PREFIX + '-collapse');
-    var body = document.getElementById(PREFIX + '-body');
-    if (collapseBtn && body) {
-      collapseBtn.addEventListener('click', function () {
-        var collapsed = body.style.display !== 'none';
-        body.style.display = collapsed ? 'none' : '';
-        var poly = collapseBtn.querySelector('polyline');
-        if (poly) poly.setAttribute('points', collapsed ? '9,18 15,12 9,6' : '6,9 12,15 18,9');
-        setVal('collapsed', collapsed);
+    // hide panel → dot
+    var hideBtn = document.getElementById(PREFIX + '-hide-panel');
+    if (hideBtn) {
+      hideBtn.addEventListener('click', function () {
+        var panel = getPanelEl();
+        if (!panel) return;
+        var rect = panel.getBoundingClientRect();
+        setVal('hidden', true);
+        panel.remove();
+        panelEl = null;
+        createDot(rect.right - 18, rect.bottom - 18);
       });
     }
 
@@ -508,14 +580,18 @@
 
   function ensurePanelInBody() {
     if (!document.body) return;
+    var s = loadAll();
     var panel = getPanelEl();
-    if (!panel) {
-      createPanel();
-    } else if (panel.parentNode !== document.body) {
+    var dot = getDotEl();
+    if (!panel && !dot) {
+      if (s.hidden) { createDot(); } else { createPanel(); }
+    } else if (panel && panel.parentNode !== document.body) {
       panel.remove();
-      createPanel();
-      applyPanelPosition();
-      refreshPanelUI();
+      panelEl = null;
+      if (s.hidden) { createDot(); } else { createPanel(); applyPanelPosition(); refreshPanelUI(); }
+    } else if (dot && dot.parentNode !== document.body) {
+      dot.remove();
+      createDot();
     }
   }
 
@@ -551,7 +627,7 @@
         'all:initial;',
         'position:fixed;z-index:2147483647;',
         'right:20px;bottom:20px;',
-        'width:248px;',
+        'width:280px;',
         'background:linear-gradient(165deg,rgba(255,255,255,0.78) 0%,rgba(255,246,248,0.82) 35%,rgba(254,238,242,0.86) 100%);',
         'backdrop-filter:blur(32px) saturate(170%) brightness(1.05);',
         '-webkit-backdrop-filter:blur(32px) saturate(170%) brightness(1.05);',
@@ -582,6 +658,25 @@
         'box-shadow:0 2px 4px rgba(190,70,90,0.05),0 6px 24px rgba(190,70,90,0.08),0 16px 56px rgba(190,70,90,0.13),inset 0 1px 0 rgba(255,255,255,0.75),inset 0 -1px 0 rgba(255,255,255,0.25);',
         'transform:translateY(-2px);',
       '}',
+      '#' + PREFIX + '-dot {',
+        'position:fixed;z-index:2147483647;',
+        'width:24px;height:24px;',
+        'border-radius:50%;',
+        'box-sizing:border-box;',
+        'background:linear-gradient(165deg,rgba(255,255,255,0.65) 0%,rgba(255,246,248,0.7) 35%,rgba(254,238,242,0.75) 100%);',
+        'backdrop-filter:blur(12px) saturate(150%);',
+        '-webkit-backdrop-filter:blur(12px) saturate(150%);',
+        'border:1px solid rgba(228,140,152,0.2);',
+        'box-shadow:0 2px 8px rgba(190,70,90,0.08),0 0 0 1px rgba(196,77,97,0.04);',
+        'cursor:pointer;',
+        'user-select:none;',
+        'transition:transform 0.25s ease,box-shadow 0.25s ease,opacity 0.3s ease;',
+        'animation:wpFadeIn 0.35s cubic-bezier(0.22,0.61,0.36,1) both;',
+      '}',
+      '#' + PREFIX + '-dot:hover {',
+        'transform:scale(1.25);',
+        'box-shadow:0 4px 16px rgba(190,70,90,0.14),0 0 0 2px rgba(196,77,97,0.08);',
+      '}',
       ':where(#' + PREFIX + '-panel) * {',
         'all:unset;',
         'display:revert;',
@@ -603,22 +698,18 @@
         'line-height:1;',
         'position:relative;',
       '}',
-      '.wp-mini-btn {',
+      '.wp-hide-btn {',
         'cursor:pointer;',
-        'width:30px;height:30px;',
-        'display:flex;align-items:center;justify-content:center;',
-        'border-radius:50%;',
-        'color:rgba(196,77,97,0.25);',
-        'transition:all 0.3s cubic-bezier(0.22,0.61,0.36,1);',
+        'color:#c44d61;',
+        'font-size:12px;font-weight:450;',
+        'letter-spacing:0.02em;',
+        'opacity:0.7;',
+        'transition:opacity 0.2s ease;',
         'flex-shrink:0;',
+        'line-height:1;',
       '}',
-      '.wp-mini-btn svg {',
-        'display:block;',
-      '}',
-      '.wp-mini-btn:hover {',
-        'background:rgba(232,145,156,0.1);',
-        'color:rgba(196,77,97,0.55);',
-        'transform:scale(1.05);',
+      '.wp-hide-btn:hover {',
+        'opacity:1;',
       '}',
       '.wp-body {',
         'padding:4px 20px 20px;',
@@ -834,8 +925,13 @@
     injectCSS();
     createBg();
     applyBgStyle();
-    createPanel();
-    applyPanelPosition();
+    var s = loadAll();
+    if (s.hidden) {
+      createDot();
+    } else {
+      createPanel();
+      applyPanelPosition();
+    }
     startObserver();
   }
 
