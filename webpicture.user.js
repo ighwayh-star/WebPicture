@@ -125,6 +125,7 @@
 
     if (!s.imageData || !s.visible) {
       el.style.display = 'none';
+      console.log('[WebPicture] applyBgStyle: hidden (imageData=' + (s.imageData ? 'present,' : 'empty,') + 'visible=' + s.visible + ')');
       return;
     }
     el.style.display = '';
@@ -135,6 +136,7 @@
     var ox = Number(s.offsetX) || 0;
     var oy = Number(s.offsetY) || 0;
     el.style.backgroundPosition = 'calc(' + pos.x + ' + ' + ox + 'px) calc(' + pos.y + ' + ' + oy + 'px)';
+    console.log('[WebPicture] applyBgStyle: showing image (size=' + s.scale + '%, opacity=' + s.opacity + ', pos=' + s.position + ')');
   }
 
   // ============================================================
@@ -333,6 +335,7 @@
         }
         var reader = new FileReader();
         reader.onload = function () {
+          console.log('[WebPicture] reader.onload: got data URL, length=' + reader.result.length);
           setVal('imageData', reader.result);
           applyBgStyle();
           fileInput.value = '';
@@ -519,12 +522,7 @@
         'color:#3d202a;',
         'border-radius:24px;',
         'border:1px solid rgba(228,140,152,0.16);',
-        'box-shadow:',
-          '0 1px 2px rgba(190,70,90,0.04),',
-          '0 4px 16px rgba(190,70,90,0.06),',
-          '0 12px 48px rgba(190,70,90,0.1),',
-          'inset 0 1px 0 rgba(255,255,255,0.7),',
-          'inset 0 -1px 0 rgba(255,255,255,0.2);',
+        'box-shadow:0 1px 2px rgba(190,70,90,0.04),0 4px 16px rgba(190,70,90,0.06),0 12px 48px rgba(190,70,90,0.1),inset 0 1px 0 rgba(255,255,255,0.7),inset 0 -1px 0 rgba(255,255,255,0.2);',
         'font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;',
         'font-size:12px;line-height:1.55;',
         'user-select:none;',
@@ -545,15 +543,10 @@
         'background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.5) 20%,rgba(255,255,255,0.7) 50%,rgba(255,255,255,0.5) 80%,transparent 100%);',
       '}',
       '#' + PREFIX + '-panel:hover {',
-        'box-shadow:',
-          '0 2px 4px rgba(190,70,90,0.05),',
-          '0 6px 24px rgba(190,70,90,0.08),',
-          '0 16px 56px rgba(190,70,90,0.13),',
-          'inset 0 1px 0 rgba(255,255,255,0.75),',
-          'inset 0 -1px 0 rgba(255,255,255,0.25);',
+        'box-shadow:0 2px 4px rgba(190,70,90,0.05),0 6px 24px rgba(190,70,90,0.08),0 16px 56px rgba(190,70,90,0.13),inset 0 1px 0 rgba(255,255,255,0.75),inset 0 -1px 0 rgba(255,255,255,0.25);',
         'transform:translateY(-2px);',
       '}',
-      '#' + PREFIX + '-panel * {',
+      ':where(#' + PREFIX + '-panel) * {',
         'all:unset;',
         'display:revert;',
         'font-family:inherit;font-size:inherit;color:inherit;',
@@ -787,10 +780,13 @@
   // ============================================================
 
   function loadFont() {
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap';
-    document.head.appendChild(link);
+    if (!document.head) return;
+    try {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap';
+      document.head.appendChild(link);
+    } catch (e) { /* CSP may block external fonts */ }
   }
 
   function init() {
