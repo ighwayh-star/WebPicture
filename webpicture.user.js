@@ -451,6 +451,26 @@
         setVal('collapsed', collapsed);
       });
     }
+
+    // wheel-to-adjust on all range sliders
+    function addWheel(slider) {
+      slider.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var min = parseInt(slider.min, 10);
+        var max = parseInt(slider.max, 10);
+        var step = 1;
+        var delta = e.deltaY > 0 ? -step : step;
+        if (e.shiftKey) delta = e.deltaY > 0 ? -10 : 10;
+        var newVal = parseInt(slider.value, 10) + delta;
+        newVal = Math.max(min, Math.min(max, newVal));
+        slider.value = newVal;
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    if (opacitySlider) addWheel(opacitySlider);
+    if (scaleSlider) addWheel(scaleSlider);
+    if (offxSlider) addWheel(offxSlider);
+    if (offySlider) addWheel(offySlider);
   }
 
   // ============================================================
