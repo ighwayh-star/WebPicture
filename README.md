@@ -4,7 +4,7 @@
 
 ## 功能
 
-- **本地图片背景** — 选择本机图片设为网页背景，支持 JPG/PNG/GIF/WebP
+- **本地图片背景** — 选择本机图片设为网页背景，支持 JPG/PNG/GIF/WebP，动图自动播放
 - **毛玻璃控制面板** — 粉色玻璃质感浮动面板，可拖拽移动
 - **透明度控制** — 滑块调节背景透明度 (0-100%)
 - **缩放控制** — 滑块调节背景缩放 (10-200%)
@@ -32,6 +32,7 @@
 ## 技术
 
 - 单文件 Tampermonkey 用户脚本
+- `<img>` 元素渲染，支持 GIF 动画播放
 - GM_setValue/GM_getValue 存储，localStorage 降级
 - CSS backdrop-filter 毛玻璃效果
 - MutationObserver SPA 兼容
