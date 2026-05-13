@@ -29,6 +29,8 @@
 4. 标题栏拖拽移动面板位置
 5. 点击右上角「隐藏面板」可最小化为小圆点
 
+**使用教程**：[Bilibili 视频教程](https://www.bilibili.com/video/BV13d5t6zEqo/)
+
 ## 技术
 
 - 单文件 Tampermonkey 用户脚本
